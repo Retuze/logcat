@@ -52,12 +52,42 @@ class SerialDisplayApp:
         refresh_btn = ttk.Button(conn_frame, text="刷新端口", command=self.refresh_ports)
         refresh_btn.grid(row=0, column=5, padx=5)
         
+        # 控制面板
+        control_frame = ttk.Frame(main_frame)
+        control_frame.pack(fill=tk.X, pady=(0, 5))
+        
+        # 时间戳选项
+        self.timestamp_var = tk.BooleanVar(value=False)
+        timestamp_check = ttk.Checkbutton(
+            control_frame,
+            text="显示时间戳",
+            variable=self.timestamp_var
+        )
+        timestamp_check.pack(side=tk.LEFT, padx=5)
+        
+        # 自动滚动选项
+        self.autoscroll_var = tk.BooleanVar(value=True)
+        autoscroll_check = ttk.Checkbutton(
+            control_frame,
+            text="自动滚动",
+            variable=self.autoscroll_var
+        )
+        autoscroll_check.pack(side=tk.LEFT, padx=5)
+        
+        # 清空按钮
+        clear_btn = ttk.Button(
+            control_frame,
+            text="清空显示",
+            command=self.clear_display
+        )
+        clear_btn.pack(side=tk.RIGHT, padx=5)
+        
         # 数据显示区域
         display_frame = ttk.Frame(main_frame)
         display_frame.pack(expand=True, fill=tk.BOTH)
         
         self.text_display = scrolledtext.ScrolledText(
-            display_frame, 
+            display_frame,
             wrap=tk.WORD,
             font=('Courier New', 10)
         )
@@ -124,12 +154,30 @@ class SerialDisplayApp:
         
         self.serial_conn.close()
     
+    def clear_display(self):
+        """清空显示区域"""
+        self.text_display.configure(state='normal')
+        self.text_display.delete(1.0, tk.END)
+        self.text_display.configure(state='disabled')
+
     def process_queue(self):
+        """处理数据队列并显示"""
         try:
             while True:
                 line = self.data_queue.get_nowait()
+                
+                # 添加时间戳
+                if self.timestamp_var.get():
+                    from datetime import datetime
+                    timestamp = datetime.now().strftime("[%H:%M:%S.%f")[:-3] + "] "
+                    line = timestamp + line
+                
+                self.text_display.configure(state='normal')
                 self.text_display.insert(tk.END, line + "\n")
-                self.text_display.see(tk.END)
+                self.text_display.configure(state='disabled')
+                
+                if self.autoscroll_var.get():
+                    self.text_display.see(tk.END)
         except queue.Empty:
             pass
         
